@@ -15,7 +15,7 @@ The toolbar button opens a small window:
 - **Dark mode everywhere** turns it off or on for all sites.
 - **Report a problem** opens a filled-in GitHub issue with the page address, what is wrong, your note and a few technical facts. You can point at the broken part of the page first, and it can copy a screenshot for you to paste there.
 
-After an update, press the reload arrow on its card and refresh open tabs. Needs Chrome 127 or newer.
+After an update, press the reload arrow on its card. Open tabs follow by themselves. Needs Chrome 127 or newer.
 
 ## How it works
 

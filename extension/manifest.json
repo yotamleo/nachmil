@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Nachmil Nachtibil",
   "description": "Dark pages that keep their own character. No account, no tracking, no payment.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "minimum_chrome_version": "127",
   "permissions": ["offscreen", "scripting", "storage"],
   "host_permissions": ["<all_urls>"],

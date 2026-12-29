@@ -139,6 +139,7 @@ const tabOf = (p) => worker.evaluate(async (u) => (await chrome.tabs.query({})).
 const pop = await ctx.newPage(); await pop.setViewportSize({ width: 280, height: 540 });
 await pop.addInitScript((t) => {
   chrome.tabs.query = async () => [t]; window.close = () => {};
+  chrome.tabs.create = async ({ url }) => { globalThis.opened = url; }; // never reach GitHub from a test
   navigator.clipboard.write = async (items) => { globalThis.copied = (await items[0].getType('image/png')).size; };
 }, await tabOf(page));
 await pop.goto(`chrome-extension://${new URL(worker.url()).host}/popup.html`);
@@ -174,7 +175,6 @@ check('a site that is off is also left alone inside other pages', Y(v[0]) < 40 &
 v = await worker.evaluate(() => [covers(['a.com'], 'a.com'), covers(['a.com'], 'x.a.com'), covers(['a.com'], 'ba.com'), covers(['x.a.com'], 'a.com')]);
 check('a site covers its subdomains only', v.join() === 'true,true,false,false', v);
 
-await ctx.route('https://github.com/**', (r) => r.fulfill({ body: 'x' }));
 await pop.click('summary'); await pop.selectOption('#kind', 'Page is slow'); await pop.fill('#note', 'after scrolling & more');
 await page.evaluate(() => { document.body.onclick = () => { globalThis.reached = true; }; });
 await pop.click('#pick'); await page.waitForTimeout(300);
@@ -197,14 +197,43 @@ await page.evaluate(() => document.body.append(document.createElement('div')));
 await worker.evaluate((id) => chrome.scripting.executeScript({ target: { tabId: id }, func: async () => { for (let i = 0; i < 100 && !globalThis.nachmil.stats.errors.length; i++) await new Promise((ok) => setTimeout(ok, 50)); } }), tabId);
 await inPage('mend');
 await shot('report');
-const [issue] = await Promise.all([ctx.waitForEvent('page'), pop.click('form button:not([type])')]);
-await issue.waitForURL('https://github.com/**');
-const q = new URL(issue.url()).searchParams;
+await pop.click('form button:not([type])');
+const opened = new URL(await (await pop.waitForFunction(() => globalThis.opened)).jsonValue());
+check('report goes to our repository', opened.origin + opened.pathname === 'https://github.com/yotamleo/nachmil/issues/new', opened.href);
+const q = opened.searchParams;
 v = [q.get('title'), q.get('body')];
 check('report is filled in, without the private part of the address', v[0] === '127.0.0.1: Page is slow' && v[1].includes(`${base}/embed\n`) && !v[1].includes('secret') && v[1].includes('after scrolling & more') && /: loaded, [1-9]\d* of \d+ elements/.test(v[1]), v);
 v = [await pop.evaluate(() => globalThis.copied), v[1]];
 check('report names the broken part, our time and our errors', /body > p\nsize \d+x\d+, text rgb.*\nmarks: data-dk.*site's text rgb\(0, 0, 0\); background behind it rgb\(255 255 255/.test(v[1]) && /Our work: \d+ ms in [1-9]/.test(v[1]) && v[1].includes('Our errors: Error: test failure'), v[1]);
 check('screenshot is copied', v[0] > 100 && v[1].includes('Ctrl+V'), v);
+
+// Updating the extension while pages are open: the old copy must leave and the new one take over.
+await worker.evaluate(() => chrome.storage.local.set({ sites: [] }));
+await page.bringToFront(); await page.goto(base); await page.waitForTimeout(1200);
+const sheets = () => page.evaluate(() => document.adoptedStyleSheets.length);
+v = [await sheets(), await has('#bottom', 'data-dk-wait')];
+check('before the update: one copy at work, far parts waiting', v.join() === '1,true', v);
+const log = await ctx.newCDPSession(page); await log.send('Runtime.enable');
+const errors = []; log.on('Runtime.exceptionThrown', (e) => errors.push(e.exceptionDetails.exception?.description ?? e.exceptionDetails.text));
+// Reload it with the same call as the arrow on its card.
+const admin = await ctx.newPage(); await admin.goto('chrome://extensions');
+v = await admin.evaluate(async (id) => {
+  await chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true });
+  await chrome.developerPrivate.reload(id, { failQuietly: true });
+  const state = async () => (await chrome.developerPrivate.getExtensionInfo(id)).state;
+  for (let i = 0; i < 60 && await state() !== 'ENABLED'; i++) await new Promise((ok) => setTimeout(ok, 50));
+  return state();
+}, new URL(worker.url()).host);
+check('extension starts again', v === 'ENABLED', v);
+await admin.close(); await page.bringToFront(); await page.waitForTimeout(1500);
+await page.evaluate(() => { const d = document.createElement('p'); d.id = 'after'; d.style.cssText = 'background:#fff;color:#000'; d.textContent = 'x'; document.body.prepend(d); });
+await page.waitForTimeout(500);
+v = [await sheets(), await css('body', 'backgroundColor'), await css('#text', 'color'), await css('#after', 'backgroundColor')];
+check('after the update: one copy, page and new content dark', v[0] === 1 && Y(v[1]) < 40 && Y(v[2]) > 180 && Y(v[3]) < 40, v);
+await page.evaluate(() => scrollTo(0, 1e6)); await page.waitForTimeout(700);
+v = [await css('#bottom', 'opacity'), await css('#bottom', 'color')];
+check('after the update: parts that were waiting still appear', v[0] === '1' && Y(v[1]) > 150, v);
+check('after the update: no errors from the old copy', errors.length === 0, [errors.length, errors[0]]);
 
 await ctx.close(); server.close(); fs.rmSync(profile, { recursive: true, force: true });
 console.log(`${results.filter(Boolean).length}/${results.length} passed`);

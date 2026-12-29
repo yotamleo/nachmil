@@ -34,7 +34,7 @@ async function applyToOpenTabs() {
 
 let last = Promise.resolve(); // one at a time, so quick changes cannot overlap
 const inTurn = (job) => { last = last.then(job).catch(console.error); };
-chrome.runtime.onInstalled.addListener(() => inTurn(apply));
+chrome.runtime.onInstalled.addListener(() => { inTurn(apply); inTurn(applyToOpenTabs); });
 chrome.runtime.onStartup.addListener(() => inTurn(apply));
 chrome.storage.local.onChanged.addListener(() => { inTurn(apply); inTurn(applyToOpenTabs); }); // the popup writes the settings
 // Chrome clears a tab's own badge when it opens another page.

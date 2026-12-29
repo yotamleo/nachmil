@@ -2,9 +2,27 @@
 // through a few shared rules. Work runs before paint, so light colours are never shown.
 (() => {
   const start = () => {
+  // After an update or removal of the extension, the copy in an open page keeps running but Chrome refuses its calls.
+  // It must leave without a trace: a newer copy may be taking over this page.
+  const orphaned = () => !chrome.runtime?.id;
+  let retired = false;
+  const retire = () => {
+    if (retired) return; // the marks on the page may belong to the newer copy by now
+    retired = true; on = false;
+    observer.disconnect(); near.disconnect(); clearInterval(poll);
+    for (const r of roots) {
+      r.adoptedStyleSheets = r.adoptedStyleSheets.filter((s) => s !== sheet);
+      for (const a of MARKS) for (const el of r.querySelectorAll(`[${a}]`)) el.removeAttribute(a);
+    }
+  };
+  const MARKS = ['data-dk', 'data-dk-b', 'data-dk-a', 'data-dk-wait', 'data-dk-dim', 'data-dk-invert', 'data-dk-edit'];
+  document.dispatchEvent(new Event('nachmil-retire')); // an older copy leaves before this one reads any colour
+  document.addEventListener('nachmil-retire', () => retire(), { once: true });
+
   // For problem reports: how long our own work took, and what failed.
   const stats = { runs: 0, ms: 0, longest: 0, errors: [] };
   const measured = (job) => (...args) => {
+    if (orphaned()) { retire(); return; }
     const from = performance.now();
     try { job(...args); } catch (e) {
       if (stats.errors.length < 3) stats.errors.push(String(e.stack).split('\n').slice(0, 3).join(' ').slice(0, 300));
@@ -232,7 +250,7 @@
       return judgePixels(c.getImageData(0, 0, 48, 48).data);
     } catch { /* another site's picture: not readable */ }
   };
-  const ask = async (el, url) => readInPlace(el) ?? (await loaded, chrome.runtime.sendMessage({ type: 'image', url }).catch(() => false));
+  const ask = async (el, url) => readInPlace(el) ?? (await loaded, !orphaned() && chrome.runtime.sendMessage({ type: 'image', url }).catch(() => false));
   const checkImage = (el, url) => {
     if (!/^(https?|data:image)/.test(url) || verdicts.size > 80) return;
     if (!verdicts.has(url)) verdicts.set(url, ask(el, url));
@@ -258,6 +276,7 @@
   const hosts = new Set();
   let polls = 0;
   const poll = setInterval(() => {
+    if (orphaned()) { retire(); return; }
     for (const h of hosts) if (!h.isConnected) hosts.delete(h); else if (chrome.dom.openOrClosedShadowRoot(h)) { hosts.delete(h); queue(h); }
     if (++polls > 150) clearInterval(poll);
   }, 100);
