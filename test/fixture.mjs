@@ -175,6 +175,26 @@ check('a site that is off is also left alone inside other pages', Y(v[0]) < 40 &
 v = await worker.evaluate(() => [covers(['a.com'], 'a.com'), covers(['a.com'], 'x.a.com'), covers(['a.com'], 'ba.com'), covers(['x.a.com'], 'a.com')]);
 check('a site covers its subdomains only', v.join() === 'true,true,false,false', v);
 
+// All other sites off, this one on.
+await worker.evaluate(() => chrome.storage.local.set({ sites: [] })); await pop.reload(); await pop.waitForFunction(() => document.querySelector('#host').textContent);
+await pop.click('#all'); await page.waitForTimeout(700);
+await shot('only');
+v = [await pop.isChecked('#here'), await pop.isChecked('#all'), await bg(page), await frameBg(), await bg(other), await tabBadge(page), await tabBadge(other)];
+check('others off: this site stays dark, the other turns light', v[0] && !v[1] && Y(v[2]) < 40 && Y(v[3]) < 40 && Y(v[4]) > 250 && v[5] === 'on' && v[6] === 'off', v);
+await page.bringToFront(); await page.reload(); await page.waitForTimeout(800);
+v = [await bg(page), await frameBg(), await tabBadge(page)];
+check('others off: after a reload this site and its frame from elsewhere are dark', Y(v[0]) < 40 && Y(v[1]) < 40 && v[2] === 'on', v);
+await other.bringToFront(); await other.reload(); await other.waitForTimeout(800);
+v = [await other.evaluate(() => document.querySelectorAll('[data-dk]').length), await tabBadge(other)];
+check('others off: a new page elsewhere is not touched at all', v.join() === '0,off', v);
+await pop.click('#here'); await registered(0); await page.waitForTimeout(700);
+v = [await bg(page), await frameBg(), await tabBadge(page)];
+check('others off: this site can be turned off too', Y(v[0]) > 250 && Y(v[1]) > 250 && v[2] === 'off', v);
+await pop.click('#here'); await registered(1); await pop.click('#all'); await page.waitForTimeout(700);
+await other.bringToFront(); await other.waitForTimeout(500); v = [await bg(other)];
+await page.bringToFront(); await page.waitForTimeout(500); v.push(await bg(page), await tabBadge(page), JSON.stringify(await worker.evaluate(() => settings())));
+check('others on again: both are dark, nothing is left over', Y(v[0]) < 40 && Y(v[1]) < 40 && v[2] === '' && JSON.parse(v[3]).sites.length === 0, v);
+
 await pop.click('summary'); await pop.selectOption('#kind', 'Page is slow'); await pop.fill('#note', 'after scrolling & more');
 await page.evaluate(() => { document.body.onclick = () => { globalThis.reached = true; }; });
 await pop.click('#pick'); await page.waitForTimeout(300);
