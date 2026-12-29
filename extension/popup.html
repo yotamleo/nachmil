@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nachmil Nachtibil</title>
+<style>
+  :root { color-scheme: dark; }
+  body { width: 280px; margin: 0; padding: 16px; box-sizing: border-box; background: #181a1b; color: #e4e2dd; font: 14px/1.4 system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  #site { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; cursor: pointer; }
+  #host { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+  #state, small { color: #a8a39a; }
+  input[role=switch] { appearance: none; flex: none; position: relative; margin: 0; width: 36px; height: 20px; border-radius: 99px; background: #4a4e50; cursor: pointer; transition: background .15s; }
+  input[role=switch]::after { content: ""; position: absolute; top: 10%; left: 6%; height: 80%; aspect-ratio: 1; border-radius: 50%; background: #fff; transition: left .15s; }
+  input[role=switch]:checked { background: #5b7cfa; }
+  input[role=switch]:checked::after { left: 50%; }
+  input[role=switch]:disabled { opacity: .4; cursor: default; }
+  #here { width: 88px; height: 46px; }
+  :focus-visible { outline: 2px solid #a9baff; outline-offset: 2px; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid #34383a; }
+  button, select, textarea { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px; border: 1px solid #4a4e50; border-radius: 6px; background: #25282a; color: inherit; font: inherit; }
+  button { cursor: pointer; }
+  button:hover { background: #34383a; }
+  textarea { resize: vertical; }
+  details { margin-top: 12px; padding-top: 12px; border-top: 1px solid #34383a; }
+  summary { cursor: pointer; }
+  #picked { display: block; overflow-wrap: anywhere; }
+  .check { display: flex; gap: 8px; margin: 8px 0; }
+</style>
+<label id="site">
+  <span id="host"></span>
+  <input id="here" type="checkbox" role="switch">
+  <span id="state" aria-live="polite"></span>
+</label>
+<button id="reload" hidden>Reload page</button>
+<label class="row">Dark mode everywhere <input id="all" type="checkbox" role="switch"></label>
+<details id="report">
+  <summary>Report a problem</summary>
+  <form>
+    <select id="kind" aria-label="What is wrong?">
+      <option>Page crashes or freezes</option>
+      <option>Page is slow</option>
+      <option>Text is hard to read</option>
+      <option>Part of the page stays bright</option>
+      <option>Picture or logo looks wrong</option>
+      <option>Something is missing or does not work</option>
+      <option>Something else</option>
+    </select>
+    <textarea id="note" rows="3" maxlength="1000" dir="auto" aria-label="Details" placeholder="Where on the page, and what did you do before?"></textarea>
+    <button id="pick" type="button">Point at the broken part</button>
+    <small id="picked"></small>
+    <label class="check"><input id="shot" type="checkbox" checked> Copy a screenshot to paste into the report</label>
+    <button>Open report on GitHub</button>
+    <small>Reports are public. Check the address and the screenshot before you submit.</small>
+  </form>
+</details>
+<script src="sites.js"></script>
+<script src="popup.js" type="module"></script>
