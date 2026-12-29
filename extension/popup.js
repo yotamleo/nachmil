@@ -3,29 +3,31 @@ const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 const url = /^https?:/.test(tab.url ?? '') ? new URL(tab.url) : null;
 const host = url?.hostname ?? '';
 const usable = /^[\w.-]+$/.test(host); // Chrome's own pages have no host; an IPv6 address may not be a valid site pattern
-let { off, sites } = await chrome.storage.local.get({ off: false, sites: [] });
+let now = await settings();
 
-const isOn = () => !off && usable && !covers(sites, host);
+const onHere = () => usable && isOn(now, host);
 function show() {
   $('host').textContent = host || 'This page';
-  $('here').checked = isOn();
-  $('here').disabled = off || !usable;
-  $('all').checked = !off;
-  $('state').textContent = !usable ? 'Cannot be changed here' : off ? 'Off everywhere' : isOn() ? 'On for this site' : 'Off for this site';
+  $('here').checked = onHere();
+  $('here').disabled = !usable;
+  $('all').checked = !now.off;
+  $('state').textContent = !usable ? 'Cannot be changed here' : onHere() ? 'On for this site' : 'Off for this site';
 }
 show();
 $('report').hidden = !url;
 
-$('here').onchange = async () => {
-  sites = $('here').checked ? sites.filter((s) => !covers([s], host)) : [...sites, host];
+// Each switch changes only what its label says, so this site keeps its state when the others change.
+$('here').onchange = $('all').onchange = async () => {
+  const off = !$('all').checked;
+  if (usable) {
+    const list = off ? 'only' : 'sites'; // the sites that differ from the rest
+    const others = now[list].filter((s) => !covers([s], host));
+    now[list] = $('here').checked === off ? [...others, host] : others;
+  }
+  now.off = off;
   show();
-  await chrome.storage.local.set({ sites });
-  $('reload').hidden = false;
-};
-$('all').onchange = async () => {
-  off = !$('all').checked;
-  show();
-  await chrome.storage.local.set({ off });
+  await chrome.storage.local.set(now);
+  $('reload').hidden = !usable;
 };
 $('reload').onclick = async () => { await chrome.tabs.reload(tab.id); window.close(); };
 
@@ -77,7 +79,7 @@ document.querySelector('form').onsubmit = async (e) => {
     '', $('note').value.trim(), '',
     ...(copied ? ['**Screenshot:** click here and press Ctrl+V (Cmd+V on a Mac)', ''] : []),
     ...(picked ? ['**Broken part:**', '```', picked, '```'] : []),
-    `Version ${chrome.runtime.getManifest().version}, ${isOn() ? 'on' : 'off'} for this site`,
+    `Version ${chrome.runtime.getManifest().version}, ${onHere() ? 'on' : 'off'} for this site, ${now.off ? 'off' : 'on'} for others`,
     `In the page: ${await askPage()}`,
     navigator.userAgent,
   ].join('\n');

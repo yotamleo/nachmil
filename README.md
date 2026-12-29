@@ -12,7 +12,7 @@ A small dark mode extension for Chrome. No account, tracking or payment.
 The toolbar button opens a small window:
 
 - **The big switch** turns it off or on for the site you are on, including its subdomains. Open tabs follow at once. If a page still misbehaves, press **Reload page**: it then loads without the extension.
-- **Dark mode everywhere** turns it off or on for all sites.
+- **All other sites** turns it off or on for the rest. Turn it off to keep dark mode only on the sites you choose.
 - **Report a problem** opens a filled-in GitHub issue with the page address, what is wrong, your note and a few technical facts. You can point at the broken part of the page first, and it can copy a screenshot for you to paste there.
 
 After an update, press the reload arrow on its card. Open tabs follow by themselves. Needs Chrome 127 or newer.
@@ -31,7 +31,7 @@ There is no AI in it and no per-site rule list. No Dark Reader code or output wa
 
 ## Privacy
 
-It stores only whether it is on or off and the sites you turned it off for, and sends nothing about you by itself. A report
+It stores only whether it is on or off and the sites you chose, and sends nothing about you by itself. A report
 is kept in memory until you open it or close the browser. It goes to GitHub only when you open one, and anyone can read it once you submit it. It holds the page address without the part after `?`,
 the names, sizes and colours of the part you pointed at, and how long the extension worked. It never copies text from the page, but a
 screenshot shows it, so look before you paste. A logo served by another site cannot be read in the page, so it is downloaded a second

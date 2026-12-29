@@ -448,7 +448,5 @@
   if (window === top) { set(true); return; }
   // A frame follows the site it is shown on, which only the settings can tell.
   const topHost = location.ancestorOrigins[location.ancestorOrigins.length - 1].replace(/^.*:\/\/|:\d+$/g, '');
-  chrome.storage.local.get({ off: false, sites: [] }).then(({ off, sites }) => {
-    set(!off && !covers(sites, topHost) && !covers(sites, location.hostname));
-  });
+  settings().then((now) => set(isOn(now, topHost, location.hostname)));
 })();
