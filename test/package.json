@@ -1,6 +1,11 @@
 {
   "private": true,
   "type": "module",
-  "scripts": { "test": "node fixture.mjs" },
-  "dependencies": { "playwright": "1.66.1" }
+  "scripts": {
+    "test": "node fixture.mjs"
+  },
+  "dependencies": {
+    "is-number": "^7.0.0",
+    "playwright": "1.66.1"
+  }
 }
